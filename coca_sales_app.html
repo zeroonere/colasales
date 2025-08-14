@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coca-Cola Sales Force App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --coke-red: #ED1C24;
+            --coke-light: #F7F7F7;
+        }
+        .offline-banner { animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { opacity: 0.8; } 50% { opacity: 1; } 100% { opacity: 0.8; } }
+        .product-card:hover { transform: translateY(-5px); }
+        .order-item:hover { background-color: rgba(237, 28, 36, 0.05); }
+        .modal-enter { transform: scale(.95); opacity: 0; }
+        .modal-enter-active { transform: scale(1); opacity: 1; transition: all .2s ease; }
+        .floating-btn { position: fixed; right: 18px; bottom: 76px; z-index: 50; }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans relative">
+    <!-- Offline Mode Banner -->
+    <div class="offline-banner bg-yellow-500 text-white text-center py-2 px-4 hidden" id="offlineBanner">
+        <i class="fas fa-wifi-slash mr-2"></i> Sedang dalam mode offline - Data akan disinkronisasi saat koneksi tersedia
+    </div>
+
+    <!-- Main App Container -->
+    <div class="max-w-md mx-auto bg-white min-h-screen shadow-lg relative overflow-hidden">
+        <!-- Header -->
+        <header class="bg-[var(--coke-red)] text-white p-4 shadow-md">
+            <div class="flex justify-between items-center">
+                <button id="menuBtn" class="text-white">
+                    <i class="fas fa-bars text-xl"></i>
+                </button>
+                <h1 class="text-xl font-bold">Coca-Cola Sales</h1>
+                <div class="flex items-center">
+                    <button id="syncBtn" class="mr-3 text-white" title="Sinkronisasi">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                    <span id="currentDate" class="text-sm"></span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Sidebar Menu -->
+        <div id="sidebar" class="absolute left-0 top-0 h-full w-64 bg-white shadow-lg z-50 transform -translate-x-full transition-transform duration-300">
+            <div class="p-4 bg-[var(--coke-red)] text-white h-24 flex items-center">
+                <div>
+                    <p class="font-bold truncate" id="salesName">Sales</p>
+                    <p class="text-xs" id="salesMeta">Sales ID: -</p>
+                </div>
+            </div>
+            <nav class="py-2">
+                <a href="#" class="sidebar-link block py-3 px-4 hover:bg-red-50 text-gray-700" data-page="dashboard">
+                    <i class="fas fa-home mr-3 w-6"></i> Dashboard
+                </a>
+                <a href="#" class="sidebar-link block py-3 px-4 hover:bg-red-50 text-gray-700" data-page="outlets">
+                    <i class="fas fa-store mr-3 w-6"></i> Daftar Outlet
+                </a>
+                <a href="#" class="sidebar-link block py-3 px-4 hover:bg-red-50 text-gray-700" data-page="orders">
+                    <i class="fas fa-clipboard-list mr-3 w-6"></i> Order Baru
+                </a>
+                <a href="#" class="sidebar-link block py-3 px-4 hover:bg-red-50 text-gray-700" data-page="history">
+                    <i class="fas fa-history mr-3 w-6"></i> Riwayat Order
+                </a>
+                <a href="#" class="sidebar-link block py-3 px-4 hover:bg-red-50 text-gray-700" data-page="targets">
+                    <i class="fas fa-bullseye mr-3 w-6"></i> Target Penjualan
+                </a>
+                <a href="#" class="sidebar-link block py-3 px-4 hover:bg-red-50 text-gray-700" data-page="inventory">
+                    <i class="fas fa-boxes mr-3 w-6"></i> Stok Produk
+                </a>
+            </nav>
+            <div class="absolute bottom-0 w-full p-4">
+                <button id="logoutBtn" class="w-full py-2 px-4 bg-gray-200 text-gray-700 rounded hover:bg-gray-300">
+                    <i class="fas fa-sign-out-alt mr-2"></i> Keluar
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <main class="p-4" id="mainContent">
+            <!-- Dashboard Page -->
+            <div id="dashboardPage" class="page">
+                <h2 class="text-xl font-bold mb-4 text-gray-800">Ringkasan Hari Ini</h2>
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="bg-white p-3 rounded-lg shadow border border-gray-200">
+                        <p class="text-sm text-gray-500">Total Order</p>
+                        <h3 class="text-2xl font-bold" id="totalOrders">0</h3>
+                        <p class="text-xs text-gray-400">Hari ini</p>
+                    </div>
+                    <div class="bg-white p-3 rounded-lg shadow border border-gray-200">
+                        <p class="text-sm text-gray-500">Total Nilai</p>
+                        <h3 class="text-2xl font-bold" id="totalValue">Rp 0</h3>
+                        <p class="text-xs text-gray-400">Hari ini</p>
+                    </div>
+                    <div class="bg-white p-3 rounded-lg shadow border border-gray-200">
+                        <p class="text-sm text-gray-500">Outlet Dikunjungi</p>
+                        <h3 class="text-2xl font-bold" id="visitedOutlets">0</h3>
+                        <p class="text-xs text-gray-400">dari 15</p>
+                    </div>
+                    <div class="bg-white p-3 rounded-lg shadow border border-gray-200">
+                        <p class="text-sm text-gray-500">Target</p>
+                        <h3 class="text-2xl font-bold" id="targetAchievement">0%</h3>
+                        <p class="text-xs text-gray-400">Pencapaian</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-lg shadow border border-gray-200 mb-6">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-bold text-gray-800">Aktivitas Terakhir</h3>
+                        <a href="#" class="text-sm text-[var(--coke-red)]" onclick="navigateTo('history')">Lihat Semua</a>
+                    </div>
+                    <div id="recentActivities" class="space-y-3"></div>
+                </div>
+
+                <div class="bg-white p-4 rounded-lg shadow border border-gray-200">
+                    <h3 class="font-bold text-gray-800 mb-3">Outlet Prioritas Hari Ini</h3>
+                    <div id="priorityOutlets" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <!-- Outlet List Page -->
+            <div id="outletsPage" class="page hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold text-gray-800">Daftar Outlet</h2>
+                    <button id="addOutletBtn" class="bg-[var(--coke-red)] text-white p-2 rounded-full" title="Tambah Outlet">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+                <div class="relative mb-4">
+                    <input type="text" id="outletSearch" placeholder="Cari outlet..." 
+                        class="w-full p-3 pl-10 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[var(--coke-red)]">
+                    <i class="fas fa-search absolute left-3 top-3.5 text-gray-400"></i>
+                </div>
+                <div class="flex mb-4 overflow-x-auto">
+                    <button class="outlet-filter-btn active px-4 py-2 mr-2 rounded-full bg-[var(--coke-red)] text-white text-sm" data-filter="all">Semua</button>
+                    <button class="outlet-filter-btn px-4 py-2 mr-2 rounded-full bg-gray-200 text-gray-700 text-sm" data-filter="priority">Prioritas</button>
+                    <button class="outlet-filter-btn px-4 py-2 mr-2 rounded-full bg-gray-200 text-gray-700 text-sm" data-filter="active">Aktif</button>
+                    <button class="outlet-filter-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 text-sm" data-filter="inactive">Non-Aktif</button>
+                </div>
+                <div id="outletList" class="space-y-3"></div>
+            </div>
+
+            <!-- Order Page -->
+            <div id="ordersPage" class="page hidden">
+                <h2 class="text-xl font-bold mb-4 text-gray-800">Order Baru</h2>
+                <div class="bg-white p-4 rounded-lg shadow border border-gray-200 mb-4">
+                    <div class="flex items-center mb-3">
+                        <div class="flex-1">
+                            <label class="block text-gray-700 text-sm font-bold mb-1">Pilih Outlet</label>
+                            <select id="outletSelect" class="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[var(--coke-red)]">
+                                <option value="">-- Pilih Outlet --</option>
+                            </select>
+                        </div>
+                        <button id="newOutletBtn" class="ml-2 p-2 text-[var(--coke-red)]" title="Tambah Outlet Baru">
+                            <i class="fas fa-plus-circle text-xl"></i>
+                        </button>
+                    </div>
+                    <div id="outletInfo" class="hidden bg-gray-50 p-3 rounded-lg mb-3">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h4 class="font-bold" id="selectedOutletName"></h4>
+                                <p class="text-sm text-gray-600" id="selectedOutletAddress"></p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-xs bg-[var(--coke-red)] text-white px-2 py-1 rounded-full inline-block">Pelanggan</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-lg shadow border border-gray-200 mb-4">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-bold text-gray-800">Daftar Produk</h3>
+                        <div class="relative">
+                            <input type="text" id="productSearch" placeholder="Cari produk..." 
+                                class="w-40 p-2 pl-8 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[var(--coke-red)]">
+                            <i class="fas fa-search absolute left-2 top-2.5 text-gray-400"></i>
+                        </div>
+                    </div>
+                    <div class="flex mb-3 overflow-x-auto pb-2">
+                        <button class="product-filter-btn active px-3 py-1 mr-2 rounded-full bg-[var(--coke-red)] text-white text-xs" data-filter="all">Semua</button>
+                        <button class="product-filter-btn px-3 py-1 mr-2 rounded-full bg-gray-200 text-gray-700 text-xs" data-filter="coke">Coca-Cola</button>
+                        <button class="product-filter-btn px-3 py-1 mr-2 rounded-full bg-gray-200 text-gray-700 text-xs" data-filter="sprite">Sprite</button>
+                        <button class="product-filter-btn px-3 py-1 mr-2 rounded-full bg-gray-200 text-gray-700 text-xs" data-filter="fanta">Fanta</button>
+                        <button class="product-filter-btn px-3 py-1 rounded-full bg-gray-200 text-gray-700 text-xs" data-filter="minute-maid">Minute Maid</button>
+                    </div>
+                    <div id="productGrid" class="grid grid-cols-2 gap-3"></div>
+                </div>
+
+                <div id="cartSection" class="bg-white rounded-lg shadow border border-gray-200 mb-4 hidden">
+                    <div class="p-4 border-b border-gray-200">
+                        <h3 class="font-bold text-gray-800">Daftar Pembelian</h3>
+                    </div>
+                    <div id="cartItems" class="divide-y divide-gray-200"></div>
+                    <div class="p-4 bg-gray-50 border-t border-gray-200">
+                        <div class="flex justify-between mb-2">
+                            <span>Subtotal</span>
+                            <span id="subtotal">Rp 0</span>
+                        </div>
+                        <div class="flex justify-between mb-2">
+                            <span>Diskon</span>
+                            <span id="discount">Rp 0</span>
+                        </div>
+                        <div class="flex justify-between font-bold">
+                            <span>Total</span>
+                            <span id="total">Rp 0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="paymentSection" class="bg-white p-4 rounded-lg shadow border border-gray-200 mb-4 hidden">
+                    <h3 class="font-bold text-gray-800 mb-3">Pembayaran</h3>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-gray-700 text-sm font-bold mb-1">Metode Pembayaran</label>
+                            <select id="paymentMethod" class="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[var(--coke-red)]">
+                                <option value="transfer">Transfer Bank</option>
+                                <option value="cash">Tunai</option>
+                                <option value="credit">Kredit</option>
+                            </select>
+                        </div>
+                        <div id="creditField" class="hidden">
+                            <label class="block text-gray-700 text-sm font-bold mb-1">Jatuh Tempo (hari)</label>
+                            <input type="number" id="dueDate" class="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[var(--coke-red)]" value="30">
+                        </div>
+                        <div>
+                            <label class="block text-gray-700 text-sm font-bold mb-1">Catatan</label>
+                            <textarea id="orderNotes" class="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[var(--coke-red)]" rows="2"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <button id="submitOrderBtn" class="w-full py-3 bg-[var(--coke-red)] text-white rounded-lg font-bold hidden">
+                    <i class="fas fa-paper-plane mr-2"></i> Proses Order
+                </button>
+            </div>
+
+            <!-- Order History Page -->
+            <div id="historyPage" class="page hidden">
+                <h2 class="text-xl font-bold mb-4 text-gray-800">Riwayat Order</h2>
+                <div class="flex items-center mb-4">
+                    <div class="relative flex-1">
+                        <input type="text" id="historySearch" placeholder="Cari order..." 
+                            class="w-full p-3 pl-10 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[var(--coke-red)]">
+                        <i class="fas fa-search absolute left-3 top-3.5 text-gray-400"></i>
+                    </div>
+                    <button id="filterHistoryBtn" class="ml-2 p-3 bg-gray-200 rounded-lg" title="Filter">
+                        <i class="fas fa-filter text-gray-700"></i>
+                    </button>
+                </div>
+                <div class="flex mb-4 overflow-x-auto">
+                    <button class="history-filter-btn active px-4 py-2 mr-2 rounded-full bg-[var(--coke-red)] text-white text-sm" data-filter="all">Semua</button>
+                    <button class="history-filter-btn px-4 py-2 mr-2 rounded-full bg-gray-200 text-gray-700 text-sm" data-filter="today">Hari Ini</button>
+                    <button class="history-filter-btn px-4 py-2 mr-2 rounded-full bg-gray-200 text-gray-700 text-sm" data-filter="week">Minggu Ini</button>
+                    <button class="history-filter-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 text-sm" data-filter="month">Bulan Ini</button>
+                </div>
+                <div id="orderHistoryList"></div>
+            </div>
+
+            <!-- Sales Targets Page -->
+            <div id="targetsPage" class="page hidden">
+                <h2 class="text-xl font-bold mb-4 text-gray-800">Target Penjualan</h2>
+                <div class="bg-white p-4 rounded-lg shadow border border-gray-200 mb-6">
+                    <h3 class="font-bold text-gray-800 mb-3">Bulan Ini</h3>
+                    <div class="h-4 bg-gray-200 rounded-full mb-2">
+                        <div id="targetProgressBar" class="h-4 bg-[var(--coke-red)] rounded-full" style="width: 0%"></div>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span id="targetLabel">Target: -</span>
+                        <span id="achievedLabel">Tercapai: -</span>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow border border-gray-200 mb-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="font-bold text-gray-800">Performa Produk</h3>
+                        <select id="targetPeriodSelect" class="p-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-[var(--coke-red)]">
+                            <option value="month">Bulan Ini</option>
+                            <option value="week">Minggu Ini</option>
+                            <option value="quarter">Kuartal Ini</option>
+                        </select>
+                    </div>
+                    <div id="productTargets" class="space-y-4"></div>
+                </div>
+            </div>
+
+            <!-- Inventory Page -->
+            <div id="inventoryPage" class="page hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold mb-4 text-gray-800">Stok Produk</h2>
+                    <button id="addProductBtn" class="bg-[var(--coke-red)] text-white p-2 rounded-full" title="Tambah Produk">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow border border-gray-200 mb-6">
+                    <div class="flex items-center mb-4">
+                        <div class="relative flex-1">
+                            <input type="text" id="inventorySearch" placeholder="Cari produk..." 
+                                class="w-full p-3 pl-10 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[var(--coke-red)]">
+                            <i class="fas fa-search absolute left-3 top-3.5 text-gray-400"></i>
+                        </div>
+                        <button id="refreshInventoryBtn" class="ml-2 p-3 text-[var(--coke-red)]" title="Muat Ulang">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                    <div id="inventoryList"></div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Modal Container -->
+        <div id="modalContainer" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden"></div>
+    </div>
+
+    <!-- Bottom Navigation (for mobile) -->
+    <div class="fixed bottom-0 w-full max-w-md bg-white border-t border-gray-200 flex justify-around z-40">
+        <button class="nav-btn py-3 px-4 text-center active" data-page="dashboard">
+            <i class="fas fa-home block text-[var(--coke-red)] text-xl mb-1"></i>
+            <span class="text-xs text-[var(--coke-red)]">Beranda</span>
+        </button>
+        <button class="nav-btn py-3 px-4 text-center" data-page="outlets">
+            <i class="fas fa-store block text-gray-500 text-xl mb-1"></i>
+            <span class="text-xs text-gray-500">Outlet</span>
+        </button>
+        <button class="nav-btn py-3 px-4 text-center" data-page="orders">
+            <i class="fas fa-cart-plus block text-gray-500 text-xl mb-1"></i>
+            <span class="text-xs text-gray-500">Order</span>
+        </button>
+        <button class="nav-btn py-3 px-4 text-center" data-page="history">
+            <i class="fas fa-history block text-gray-500 text-xl mb-1"></i>
+            <span class="text-xs text-gray-500">Riwayat</span>
+        </button>
+        <button class="nav-btn py-3 px-4 text-center" data-page="targets">
+            <i class="fas fa-bullseye block text-gray-500 text-xl mb-1"></i>
+            <span class="text-xs text-gray-500">Target</span>
+        </button>
+    </div>
+
+<script>
+/* =====================
+   PERSISTENCE LAYER
+   ===================== */
+const LS_KEYS = {
+  user: 'cc_user',
+  outlets: 'cc_outlets',
+  products: 'cc_products',
+  orders: 'cc_orders'
+};
+
+// Seed data (first-time)
+const seedUser = { name: "Budi Santoso", salesId: "S-67890", region: "Jakarta Barat",
+  target: { monthly: 50000000, achieved: 32500000 } };
+
+const seedOutlets = [
+  { id: 1, name: "Toko Indah Jaya", address: "Jl. Mangga Besar No. 45, Jakarta Barat", phone: "081234567890", type: "Retail", category: "Priority", status: "Active", lastVisit: "2025-08-01" },
+  { id: 2, name: "Warung Makan Sederhana", address: "Jl. Kemandoran No. 12, Jakarta Barat", phone: "081298765432", type: "F&B", category: "Regular", status: "Active", lastVisit: "2025-08-08" },
+  { id: 3, name: "Minimarket Sejahtera", address: "Jl. Palmerah Barat No. 34, Jakarta Barat", phone: "085612345678", type: "Minimarket", category: "Regular", status: "Inactive", lastVisit: "2025-07-28" }
+];
+
+const seedProducts = [
+  { id: 1, name: "Coca-Cola Original 325ml", code: "CCO-325", price: 6000, stock: 150, category: "coke", image: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/beae7fb9-de29-4abd-8c51-84b05414b26a.png" },
+  { id: 2, name: "Coca-Cola Zero Sugar 325ml", code: "CCZ-325", price: 7000, stock: 120, category: "coke", image: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/b6452ff5-5172-42ee-ba80-af8acaba9407.png" },
+  { id: 3, name: "Sprite 325ml", code: "SPR-325", price: 6000, stock: 100, category: "sprite", image: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/9fc9f4f8-21f6-4b34-b9f0-b90c1f6ade78.png" },
+  { id: 4, name: "Fanta Orange 325ml", code: "FAN-325", price: 6000, stock: 80, category: "fanta", image: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/4d9d0a89-4974-4fd7-8cb3-434a6ad27f44.png" },
+  { id: 5, name: "Minute Maid Orange 350ml", code: "MMO-350", price: 8000, stock: 60, category: "minute-maid", image: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/974a9046-eeba-4317-bb9f-5bde709fef4a.png" },
+  { id: 6, name: "Coca-Cola Original 1L", code: "CCO-1000", price: 15000, stock: 75, category: "coke", image: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/a1768a10-a324-4bd8-9d9b-170da54e3811.png" },
+  { id: 7, name: "Sprite 1L", code: "SPR-1000", price: 15000, stock: 50, category: "sprite", image: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/0f0689a4-e5ce-4ed4-b7e1-de088562c959.png" }
+];
+
+const seedOrders = [
+  { id: 1001, outletId: 1, outletName: "Toko Indah Jaya", date: "2025-08-12T10:30:00",
+    items: [
+      { productId: 1, name: "Coca-Cola Original 325ml", qty: 10, price: 6000, total: 60000 },
+      { productId: 3, name: "Sprite 325ml", qty: 5, price: 6000, total: 30000 }
+    ],
+    subtotal: 90000, discount: 0, total: 90000, status: "Delivered", payment: "Transfer"
+  },
+  { id: 1000, outletId: 2, outletName: "Warung Makan Sederhana", date: "2025-08-10T14:45:00",
+    items: [
+      { productId: 1, name: "Coca-Cola Original 325ml", qty: 20, price: 6000, total: 120000 },
+      { productId: 4, name: "Fanta Orange 325ml", qty: 15, price: 6000, total: 90000 }
+    ],
+    subtotal: 210000, discount: 10000, total: 200000, status: "Paid", payment: "Cash"
+  }
+];
+
+function loadLS(key, fallback) {
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+  catch { return fallback; }
+}
+function saveLS(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+}
+function initStorage() {
+  if (!localStorage.getItem(LS_KEYS.user)) saveLS(LS_KEYS.user, seedUser);
+  if (!localStorage.getItem(LS_KEYS.outlets)) saveLS(LS_KEYS.outlets, seedOutlets);
+  if (!localStorage.getItem(LS_KEYS.products)) saveLS(LS_KEYS.products, seedProducts);
+  if (!localStorage.getItem(LS_KEYS.orders)) saveLS(LS_KEYS.orders, seedOrders);
+}
+
+/* =====================
+   STATE
+   ===================== */
+let appState = {
+  currentPage: 'dashboard',
+  cart: [],
+  currentOutlet: null,
+  outletFilter: 'all',
+  productFilter: 'all',
+  historyFilter: 'all',
+  search: { outlet: '', product: '', history: '', inventory: '' },
+  data: { user: null, outlets: [], products: [], orders: [] }
+};
+
+/* =====================
+   DOM
+   ===================== */
+const menuBtn = document.getElementById('menuBtn');
+const sidebar = document.getElementById('sidebar');
+const navBtns = document.querySelectorAll('.nav-btn');
+const sidebarLinks = document.querySelectorAll('.sidebar-link');
+const pages = document.querySelectorAll('.page');
+const syncBtn = document.getElementById('syncBtn');
+const offlineBanner = document.getElementById('offlineBanner');
+const salesName = document.getElementById('salesName');
+const salesMeta = document.getElementById('salesMeta');
+const currentDate = document.getElementById('currentDate');
+
+// Dashboard
+const totalOrders = document.getElementById('totalOrders');
+const totalValue = document.getElementById('totalValue');
+const visitedOutlets = document.getElementById('visitedOutlets');
+const targetAchievement = document.getElementById('targetAchievement');
+const recentActivities = document.getElementById('recentActivities');
+const priorityOutlets = document.getElementById('priorityOutlets');
+
+// Outlets
+const outletList = document.getElementById('outletList');
+const outletSearch = document.getElementById('outletSearch');
+const outletSelect = document.getElementById('outletSelect');
+const selectedOutletName = document.getElementById('selectedOutletName');
+const selectedOutletAddress = document.getElementById('selectedOutletAddress');
+const outletInfo = document.getElementById('outletInfo');
+
+// Orders
+const productGrid = document.getElementById('productGrid');
+const cartSection = document.getElementById('cartSection');
+const cartItems = document.getElementById('cartItems');
+const paymentSection = document.getElementById('paymentSection');
+const submitOrderBtn = document.getElementById('submitOrderBtn');
+
+// Targets
+const productTargets = document.getElementById('productTargets');
+const targetProgressBar = document.getElementById('targetProgressBar');
+const targetLabel = document.getElementById('targetLabel');
+const achievedLabel = document.getElementById('achievedLabel');
+
+// Inventory
+const inventoryList = document.getElementById('inventoryList');
+
+// History
+const orderHistoryList = document.getElementById('orderHistoryList');
+
+// Modal
+const modalContainer = document.getElementById('modalContainer');
+
+/* =====================
+   INIT
+   ===================== */
+document.addEventListener('DOMContentLoaded', () => {
+  initStorage();
+  // Load data
+  appState.data.user = loadLS(LS_KEYS.user, seedUser);
+  appState.data.outlets = loadLS(LS_KEYS.outlets, seedOutlets);
+  appState.data.products = loadLS(LS_KEYS.products, seedProducts);
+  appState.data.orders = loadLS(LS_KEYS.orders, seedOrders);
+
+  // Set date
+  const today = new Date();
+  currentDate.textContent = today.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
+
+  // User
+  salesName.textContent = appState.data.user.name;
+  salesMeta.textContent = `Sales ID: ${appState.data.user.salesId}`;
+
+  // Initial renders
+  renderDashboard();
+  renderOutletList();
+  renderProductList();
+  renderHistoryList();
+  renderProductTargets();
+  renderInventoryList();
+  populateOutletDropdown();
+
+  // Offline/Online detection
+  updateOfflineBanner();
+  window.addEventListener('online', updateOfflineBanner);
+  window.addEventListener('offline', updateOfflineBanner);
+
+  // Events
+  menuBtn.addEventListener('click', toggleSidebar);
+  document.addEventListener('click', closeSidebarOnClickOutside);
+  syncBtn.addEventListener('click', syncData);
+
+  // Navigation
+  navBtns.forEach(btn => {
+    btn.addEventListener('click', function() {
+      navigateTo(this.dataset.page);
+      // Update active state colors
+      navBtns.forEach(b => {
+        b.querySelector('i').className = b.querySelector('i').className.replace('text-[var(--coke-red)]', 'text-gray-500');
+        b.querySelector('span').className = b.querySelector('span').className.replace('text-[var(--coke-red)]', 'text-gray-500');
+      });
+      this.querySelector('i').className = this.querySelector('i').className.replace('text-gray-500', 'text-[var(--coke-red)]');
+      this.querySelector('span').className = this.querySelector('span').className.replace('text-gray-500', 'text-[var(--coke-red)]');
+    });
+  });
+  sidebarLinks.forEach(link => link.addEventListener('click', () => { navigateTo(event.target.closest('a').dataset.page); toggleSidebar(); }));
+
+  // Search & Filters
+  outletSearch.addEventListener('input', e => { appState.search.outlet = e.target.value; renderOutletList(); });
+
+  document.querySelectorAll('.outlet-filter-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.outlet-filter-btn').forEach(b => b.classList.remove('bg-[var(--coke-red)]','text-white'));
+      document.querySelectorAll('.outlet-filter-btn').forEach(b => b.classList.add('bg-gray-200','text-gray-700'));
+      this.classList.add('bg-[var(--coke-red)]','text-white');
+      this.classList.remove('bg-gray-200','text-gray-700');
+      appState.outletFilter = this.dataset.filter;
+      renderOutletList();
+    });
+  });
+
+  document.getElementById('productSearch').addEventListener('input', e => { appState.search.product = e.target.value; renderProductList(); });
+  document.querySelectorAll('.product-filter-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.product-filter-btn').forEach(b => b.classList.remove('bg-[var(--coke-red)]','text-white'));
+      document.querySelectorAll('.product-filter-btn').forEach(b => b.classList.add('bg-gray-200','text-gray-700'));
+      this.classList.add('bg-[var(--coke-red)]','text-white');
+      this.classList.remove('bg-gray-200','text-gray-700');
+      appState.productFilter = this.dataset.filter;
+      renderProductList();
+    });
+  });
+
+  document.getElementById('historySearch').addEventListener('input', e => { appState.search.history = e.target.value; renderHistoryList(); });
+  document.querySelectorAll('.history-filter-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.history-filter-btn').forEach(b => b.classList.remove('bg-[var(--coke-red)]','text-white'));
+      document.querySelectorAll('.history-filter-btn').forEach(b => b.classList.add('bg-gray-200','text-gray-700'));
+      this.classList.add('bg-[var(--coke-red)]','text-white');
+      this.classList.remove('bg-gray-200','text-gray-700');
+      appState.historyFilter = this.dataset.filter;
+      renderHistoryList();
+    });
+  });
+
+  document.getElementById('inventorySearch').addEventListener('input', e => { appState.search.inventory = e.target.value; renderInventoryList(); });
+
+  // Outlet selection
+  outletSelect.addEventListener('change', function() {
+    if (this.value) {
+      const outlet = appState.data.outlets.find(o => String(o.id) === String(this.value));
+      appState.currentOutlet = outlet;
+      selectedOutletName.textContent = outlet.name;
+      selectedOutletAddress.textContent = outlet.address;
+      outletInfo.classList.remove('hidden');
+    } else {
+      appState.currentOutlet = null;
+      outletInfo.classList.add('hidden');
+      hideOrderSections();
+    }
+  });
+
+  // Payment method
+  document.getElementById('paymentMethod').addEventListener('change', function() {
+    const creditField = document.getElementById('creditField');
+    if (this.value === 'credit') creditField.classList.remove('hidden'); else creditField.classList.add('hidden');
+  });
+
+  // Buttons with actions
+  document.getElementById('addOutletBtn').addEventListener('click', openAddOutletModal);
+  document.getElementById('newOutletBtn').addEventListener('click', openAddOutletModal);
+  document.getElementById('addProductBtn').addEventListener('click', openAddProductModal);
+  document.getElementById('refreshInventoryBtn').addEventListener('click', () => renderInventoryList());
+  submitOrderBtn.addEventListener('click', submitOrder);
+});
+
+/* =====================
+   NAV & LAYOUT
+   ===================== */
+function navigateTo(page) {
+  appState.currentPage = page;
+  pages.forEach(p => p.classList.add('hidden'));
+  document.getElementById(`${page}Page`).classList.remove('hidden');
+  document.title = `Coca-Cola Sales - ${page.charAt(0).toUpperCase() + page.slice(1)}`;
+  if (page === 'dashboard') renderDashboard();
+  if (page === 'outlets') renderOutletList();
+  if (page === 'orders') { if (!appState.currentOutlet) hideOrderSections(); }
+  if (page === 'inventory') renderInventoryList();
+}
+function toggleSidebar(){ sidebar.classList.toggle('-translate-x-full'); }
+function closeSidebarOnClickOutside(e){ if(!sidebar.contains(e.target) && e.target !== menuBtn){ sidebar.classList.add('-translate-x-full'); } }
+function updateOfflineBanner(){ if (navigator.onLine) offlineBanner.classList.add('hidden'); else offlineBanner.classList.remove('hidden'); }
+function syncData(){
+  syncBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i>';
+  setTimeout(() => {
+    syncBtn.innerHTML = '<i class="fas fa-sync-alt"></i>';
+    showModal('Sinkronisasi Berhasil', 'Data telah berhasil disinkronisasi dengan server.');
+  }, 900);
+}
+function hideOrderSections(){ cartSection.classList.add('hidden'); paymentSection.classList.add('hidden'); submitOrderBtn.classList.add('hidden'); }
+
+/* =====================
+   RENDER HELPERS
+   ===================== */
+function renderDashboard() {
+  const todaysOrders = appState.data.orders.filter(o => {
+    const d = new Date(o.date); const today = new Date(); 
+    return d.toDateString() === today.toDateString();
+  });
+  totalOrders.textContent = todaysOrders.length;
+  totalValue.textContent = formatCurrency(todaysOrders.reduce((s,o)=>s+o.total,0));
+  visitedOutlets.textContent = new Set(todaysOrders.map(o=>o.outletId)).size;
+  const ach = Math.round((appState.data.user.target.achieved / appState.data.user.target.monthly) * 100);
+  targetAchievement.textContent = ach + '%';
+
+  // progress bar & labels
+  targetProgressBar.style.width = ach + '%';
+  targetLabel.textContent = `Target: ${formatCurrency(appState.data.user.target.monthly)}`;
+  achievedLabel.textContent = `Tercapai: ${formatCurrency(appState.data.user.target.achieved)} (${ach}%)`;
+
+  // Recent activities
+  recentActivities.innerHTML = [...appState.data.orders].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,3).map(order => `
+    <div class="flex items-start">
+      <div class="p-2 rounded-full ${order.status==='Delivered'?'bg-green-100 text-green-500':'bg-blue-100 text-blue-500'} mr-3">
+        <i class="fas fa-${order.status==='Delivered'?'truck':'check-circle'}"></i>
+      </div>
+      <div class="flex-1">
+        <p class="font-medium">Order #${order.id} - ${order.outletName}</p>
+        <p class="text-sm text-gray-500">${new Date(order.date).toLocaleString('id-ID')}</p>
+      </div>
+      <div class="text-right">
+        <p class="font-medium">${formatCurrency(order.total)}</p>
+        <p class="text-xs text-gray-500">${order.payment}</p>
+      </div>
+    </div>`).join('');
+
+  // Priority outlets
+  priorityOutlets.innerHTML = appState.data.outlets.filter(o=>o.category==='Priority').slice(0,3).map(outlet => `
+    <div class="flex items-center p-3 border border-gray-200 rounded-lg">
+      <div class="mr-3">
+        <img src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/7a2be0e1-e19c-413d-89af-097856b6f34f.png" alt="${outlet.name} Logo" class="rounded-full" width="50" height="50" />
+      </div>
+      <div class="flex-1">
+        <p class="font-medium">${outlet.name}</p>
+        <p class="text-xs text-gray-500">${outlet.type} • ${outlet.address.split(',')[0]}</p>
+      </div>
+      <div>
+        <button class="p-2 text-[var(--coke-red)]" onclick="selectOutletForOrder(${outlet.id})">
+          <i class="fas fa-plus-circle"></i>
+        </button>
+      </div>
+    </div>`).join('');
+}
+
+function renderOutletList() {
+  const term = (appState.search.outlet || '').toLowerCase();
+  let list = [...appState.data.outlets].filter(o => 
+    o.name.toLowerCase().includes(term) || o.address.toLowerCase().includes(term) || (o.phone||'').includes(term)
+  );
+  if (appState.outletFilter !== 'all') {
+    if (appState.outletFilter === 'priority') list = list.filter(o=>o.category==='Priority');
+    if (appState.outletFilter === 'active') list = list.filter(o=>o.status==='Active');
+    if (appState.outletFilter === 'inactive') list = list.filter(o=>o.status==='Inactive');
+  }
+  outletList.innerHTML = list.map(outlet => `
+    <div class="outlet-card bg-white p-4 rounded-lg shadow border border-gray-200" data-id="${outlet.id}">
+      <div class="flex items-start">
+        <div class="mr-3">
+          <img src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/f3e587d6-bc46-40e4-9790-fcd571933251.png" alt="${outlet.name} Logo" class="rounded-full" width="60" height="60" />
+        </div>
+        <div class="flex-1">
+          <h4 class="font-bold flex items-center">
+            ${outlet.name}
+            ${outlet.category === 'Priority' ? '<span class="ml-2 text-xs bg-[var(--coke-red)] text-white px-2 py-1 rounded-full">Priority</span>' : ''}
+          </h4>
+          <p class="text-sm text-gray-600 mb-1">${outlet.type} • ${outlet.address}</p>
+          <p class="text-xs text-gray-500"><i class="fas fa-phone-alt mr-1"></i> ${outlet.phone} • Terakhir dikunjungi: ${new Date(outlet.lastVisit).toLocaleDateString('id-ID')}</p>
+        </div>
+        <div>
+          <button class="text-[var(--coke-red)] p-2" onclick="selectOutletForOrder(${outlet.id})">
+            <i class="fas fa-plus-circle"></i>
+          </button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function renderProductList() {
+  const term = (appState.search.product || '').toLowerCase();
+  let list = [...appState.data.products].filter(p => p.name.toLowerCase().includes(term) || p.code.toLowerCase().includes(term));
+  if (appState.productFilter !== 'all') list = list.filter(p=>p.category===appState.productFilter);
+  productGrid.innerHTML = list.map(product => `
+    <div class="product-card bg-white p-3 rounded-lg border border-gray-200 cursor-pointer transition-transform"
+         data-id="${product.id}" onclick="addToCart(${product.id}, event)">
+      <div class="flex items-center mb-2">
+        <div class="w-12 h-12 bg-gray-100 rounded-md mr-3 flex items-center justify-center overflow-hidden">
+          <img src="${product.image}" alt="${product.name}" class="w-full h-full object-contain" />
+        </div>
+        <div class="flex-1">
+          <h4 class="font-bold text-sm truncate">${product.name}</h4>
+          <p class="text-xs text-gray-500">${product.code}</p>
+        </div>
+      </div>
+      <div class="flex justify-between items-center">
+        <span class="font-bold text-[var(--coke-red)]">${formatCurrency(product.price)}</span>
+        <span class="text-xs ${product.stock < 10 ? 'text-red-500' : 'text-green-500'}">Stok: ${product.stock}</span>
+      </div>
+    </div>`).join('');
+}
+
+function renderCart() {
+  if (appState.cart.length === 0) {
+    cartItems.innerHTML = '<div class="p-4 text-center text-gray-500">Tidak ada produk dalam keranjang</div>';
+    return;
+  }
+  cartItems.innerHTML = appState.cart.map(item => `
+    <div class="order-item p-3 flex items-center">
+      <div class="flex-1">
+        <h4 class="font-bold">${item.name}</h4>
+        <p class="text-xs text-gray-500">${item.code} • ${formatCurrency(item.price)}/unit</p>
+      </div>
+      <div class="flex items-center">
+        <button class="qty-btn w-8 h-8 rounded-full border border-gray-300" onclick="updateQuantity(${item.productId}, -1)"><i class="fas fa-minus"></i></button>
+        <span class="mx-3 w-6 text-center">${item.quantity}</span>
+        <button class="qty-btn w-8 h-8 rounded-full border border-gray-300 bg-[var(--coke-red)] text-white" onclick="updateQuantity(${item.productId}, 1)"><i class="fas fa-plus"></i></button>
+      </div>
+      <div class="ml-4 text-right min-w-[80px]"><p class="font-bold">${formatCurrency(item.price * item.quantity)}</p></div>
+      <div class="ml-2"><button class="text-red-500" onclick="removeFromCart(${item.productId})"><i class="fas fa-trash"></i></button></div>
+    </div>`).join('');
+  // totals
+  const subtotal = appState.cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  const discount = 0;
+  const total = subtotal - discount;
+  document.getElementById('subtotal').textContent = formatCurrency(subtotal);
+  document.getElementById('discount').textContent = formatCurrency(discount);
+  document.getElementById('total').textContent = formatCurrency(total);
+}
+
+function renderHistoryList() {
+  const term = (appState.search.history || '').toLowerCase();
+  let list = [...appState.data.orders].filter(o => o.outletName.toLowerCase().includes(term) || String(o.id).includes(term));
+
+  // Time filter
+  const today = new Date(); today.setHours(0,0,0,0);
+  if (appState.historyFilter !== 'all') {
+    list = list.filter(o => {
+      const d = new Date(o.date);
+      if (appState.historyFilter==='today') return d >= today;
+      if (appState.historyFilter==='week') { const weekStart = new Date(today); weekStart.setDate(today.getDate() - today.getDay()); return d >= weekStart; }
+      if (appState.historyFilter==='month') { const monthStart = new Date(today.getFullYear(), today.getMonth(), 1); return d >= monthStart; }
+      return true;
+    });
+  }
+
+  orderHistoryList.innerHTML = list.length ? list.sort((a,b)=>new Date(b.date)-new Date(a.date)).map(order => `
+    <div class="order-card bg-white p-4 rounded-lg shadow border border-gray-200 mb-3">
+      <div class="flex justify-between items-start mb-2">
+        <div>
+          <h4 class="font-bold">Order #${order.id}</h4>
+          <p class="text-sm text-gray-600">${order.outletName}</p>
+        </div>
+        <span class="px-2 py-1 text-xs rounded-full ${order.status==='Delivered'?'bg-green-100 text-green-800':order.status==='Processing'?'bg-blue-100 text-blue-800':'bg-yellow-100 text-yellow-800'}">${order.status}</span>
+      </div>
+      <div class="mb-3">
+        ${order.items.slice(0,2).map(item => `
+          <div class="flex text-sm mb-1">
+            <span class="flex-1">${item.name}</span>
+            <span>${item.qty} x ${formatCurrency(item.price)}</span>
+          </div>`).join('')}
+        ${order.items.length>2?`<div class="text-center text-xs text-gray-500 cursor-pointer" onclick="showOrderDetails(${order.id})">+${order.items.length-2} produk lainnya</div>`:''}
+      </div>
+      <div class="flex justify-between items-center border-t border-gray-100 pt-2">
+        <span class="text-xs text-gray-500">${new Date(order.date).toLocaleString('id-ID')}</span>
+        <div class="flex items-center space-x-2">
+          <button class="text-sm underline" onclick="printInvoice(${order.id})"><i class="fas fa-print mr-1"></i>Cetak</button>
+          <span class="font-bold">${formatCurrency(order.total)}</span>
+        </div>
+      </div>
+    </div>`).join('')
+  : '<div class="text-center py-8 text-gray-500"><i class="fas fa-clipboard-list text-4xl mb-2 text-gray-300"></i><p>Tidak ada data order</p></div>';
+}
+
+function renderProductTargets() {
+  const sortedProducts = [...appState.data.products].sort((a,b)=>b.price-a.price);
+  productTargets.innerHTML = sortedProducts.map(product => {
+    const target = product.price * 200;
+    const sales = Math.floor(target * (0.1 + Math.random() * 0.8));
+    const percentage = Math.round((sales / target) * 100);
+    return `
+      <div>
+        <div class="flex justify-between text-sm mb-1">
+          <span>${product.name}</span>
+          <span>${formatCurrency(sales)}/${formatCurrency(target)}</span>
+        </div>
+        <div class="h-2 bg-gray-200 rounded-full mb-1">
+          <div class="h-2 bg-[var(--coke-red)] rounded-full" style="width:${Math.min(percentage,100)}%"></div>
+        </div>
+        <div class="flex justify-between text-xs text-gray-500">
+          <span>${percentage}% tercapai</span>
+          <span>Sisa: ${formatCurrency(target - sales)}</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderInventoryList() {
+  const term = (appState.search.inventory || '').toLowerCase();
+  const list = appState.data.products.filter(p=> p.name.toLowerCase().includes(term) || p.code.toLowerCase().includes(term));
+  inventoryList.innerHTML = list.map(product => `
+    <div class="inventory-item flex items-center py-3 border-b border-gray-100">
+      <div class="w-10 h-10 bg-gray-100 rounded-md mr-3 flex items-center justify-center overflow-hidden">
+        <img src="${product.image}" alt="${product.name}" class="w-full h-full object-contain" />
+      </div>
+      <div class="flex-1">
+        <h4 class="font-bold text-sm">${product.name}</h4>
+        <p class="text-xs text-gray-500">${product.code}</p>
+      </div>
+      <div class="text-right">
+        <p class="text-sm ${product.stock < 10 ? 'text-red-500' : 'text-green-500'}">${product.stock} <span class="text-gray-400 text-xs">unit</span></p>
+        ${product.stock < 10 ? '<p class="text-xs text-red-500">Stok menipis</p>' : ''}
+      </div>
+    </div>`).join('');
+}
+
+function populateOutletDropdown() {
+  outletSelect.innerHTML = '<option value="">-- Pilih Outlet --</option>' + appState.data.outlets.map(o => `<option value="${o.id}">${o.name}</option>`).join('');
+}
+
+/* =====================
+   CART & ORDER
+   ===================== */
+function addToCart(productId, event) {
+  event.stopPropagation();
+  const product = appState.data.products.find(p => p.id === productId);
+  if (!product) return;
+
+  const existing = appState.cart.find(i => i.productId === productId);
+  if (existing) {
+    if (existing.quantity < product.stock) existing.quantity += 1; else return showModal('Stok Habis', `Stok ${product.name} tidak mencukupi.`);
+  } else {
+    appState.cart.push({ productId: product.id, name: product.name, code: product.code, price: product.price, quantity: 1 });
+  }
+  cartSection.classList.remove('hidden'); paymentSection.classList.remove('hidden'); submitOrderBtn.classList.remove('hidden');
+  renderCart();
+}
+function removeFromCart(productId){ appState.cart = appState.cart.filter(i=>i.productId!==productId); renderCart(); if (appState.cart.length===0) hideOrderSections(); }
+function updateQuantity(productId, change){
+  const item = appState.cart.find(i=>i.productId===productId);
+  const product = appState.data.products.find(p=>p.id===productId);
+  if (!item || !product) return;
+  const qty = item.quantity + change;
+  if (qty < 1) return removeFromCart(productId);
+  if (qty > product.stock) return showModal('Stok Habis', `Stok ${product.name} tidak mencukupi.`);
+  item.quantity = qty; renderCart();
+}
+function selectOutletForOrder(outletId){
+  const outlet = appState.data.outlets.find(o=>o.id===outletId);
+  if (!outlet) return;
+  appState.currentOutlet = outlet;
+  outletSelect.value = outlet.id;
+  selectedOutletName.textContent = outlet.name;
+  selectedOutletAddress.textContent = outlet.address;
+  outletInfo.classList.remove('hidden');
+  navigateTo('orders');
+}
+function submitOrder(){
+  if (!appState.currentOutlet) return showModal('Peringatan','Silakan pilih outlet terlebih dahulu.');
+  if (appState.cart.length===0) return showModal('Peringatan','Keranjang belanja Anda kosong.');
+  const paymentMethod = document.getElementById('paymentMethod').value;
+  const orderNotes = document.getElementById('orderNotes').value;
+  const now = new Date();
+
+  const newId = (appState.data.orders.length ? Math.max(...appState.data.orders.map(o=>o.id)) + 1 : 1000);
+  const items = appState.cart.map(i => ({ productId: i.productId, name: i.name, qty: i.quantity, price: i.price, total: i.price*i.quantity }));
+  const subtotal = items.reduce((s,i)=>s+i.total,0);
+  const discount = 0;
+  const total = subtotal - discount;
+
+  const newOrder = {
+    id: newId,
+    outletId: appState.currentOutlet.id,
+    outletName: appState.currentOutlet.name,
+    date: now.toISOString(),
+    items, subtotal, discount, total,
+    status: paymentMethod === 'credit' ? 'Processing' : 'Paid',
+    payment: paymentMethod === 'transfer' ? 'Transfer' : paymentMethod === 'cash' ? 'Tunai' : 'Kredit',
+    notes: orderNotes || ''
+  };
+  // Add order
+  appState.data.orders.unshift(newOrder);
+  saveLS(LS_KEYS.orders, appState.data.orders);
+  // Update inventory
+  appState.cart.forEach(it => {
+    const p = appState.data.products.find(pp=>pp.id===it.productId);
+    if (p) p.stock -= it.quantity;
+  });
+  saveLS(LS_KEYS.products, appState.data.products);
+
+  // Reset
+  appState.cart = [];
+  outletSelect.value = '';
+  appState.currentOutlet = null;
+  document.getElementById('paymentMethod').value = 'transfer';
+  document.getElementById('dueDate').value = '30';
+  document.getElementById('orderNotes').value = '';
+  outletInfo.classList.add('hidden');
+  hideOrderSections();
+
+  showModal('Order Berhasil', `Order #${newOrder.id} telah berhasil diproses.`, () => {
+    navigateTo('history');
+    renderHistoryList();
+    renderDashboard();
+    renderInventoryList();
+  });
+}
+
+/* =====================
+   MODALS
+   ===================== */
+function showModal(title, message, callback=null) {
+  modalContainer.classList.remove('hidden');
+  modalContainer.innerHTML = `
+    <div class="bg-white rounded-lg w-4/5 max-w-md modal-enter" id="modalContent">
+      <div class="p-4 border-b border-gray-200">
+        <h3 class="font-bold text-lg">${title}</h3>
+      </div>
+      <div class="p-4"><p>${message}</p></div>
+      <div class="p-4 border-t border-gray-200 flex justify-end">
+        <button id="modalCloseBtn" class="px-4 py-2 bg-[var(--coke-red)] text-white rounded-lg">Tutup</button>
+      </div>
+    </div>`;
+  requestAnimationFrame(()=>{
+    const el = document.getElementById('modalContent'); el.classList.add('modal-enter-active');
+  });
+  document.getElementById('modalCloseBtn').addEventListener('click', () => {
+    modalContainer.classList.add('hidden'); if (callback) callback();
+  });
+}
+
+function showOrderDetails(orderId){
+  const order = appState.data.orders.find(o=>o.id===orderId);
+  if (!order) return;
+  modalContainer.classList.remove('hidden');
+  const outlet = appState.data.outlets.find(o=>o.id===order.outletId);
+  modalContainer.innerHTML = `
+    <div class="bg-white rounded-lg w-full max-w-md animate-fade-in">
+      <div class="p-4 border-b border-gray-200"><h3 class="font-bold text-lg">Detail Order #${order.id}</h3></div>
+      <div class="p-4 max-h-[60vh] overflow-y-auto">
+        <div class="mb-4">
+          <h4 class="font-bold mb-1">Outlet:</h4>
+          <p>${order.outletName}</p>
+          <p class="text-sm text-gray-500">${outlet ? outlet.address : ''}</p>
+        </div>
+        <div class="mb-4">
+          <h4 class="font-bold mb-1">Produk:</h4>
+          <div class="space-y-3">
+            ${order.items.map(item => `
+              <div class="flex justify-between items-center">
+                <div>
+                  <p>${item.name}</p>
+                  <p class="text-sm text-gray-500">${item.qty} x ${formatCurrency(item.price)}</p>
+                </div>
+                <p class="font-bold">${formatCurrency(item.total)}</p>
+              </div>`).join('')}
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="flex justify-between border-t border-gray-200 pt-2"><span>Subtotal</span><span>${formatCurrency(order.subtotal)}</span></div>
+          <div class="flex justify-between"><span>Diskon</span><span>${formatCurrency(order.discount)}</span></div>
+          <div class="flex justify-between font-bold"><span>Total</span><span>${formatCurrency(order.total)}</span></div>
+        </div>
+      </div>
+      <div class="p-4 border-t border-gray-200 flex justify-between">
+        <div>
+          <span class="text-sm text-gray-500">Status:</span>
+          <span class="ml-2 px-2 py-1 text-xs rounded-full ${order.status==='Delivered'?'bg-green-100 text-green-800':order.status==='Processing'?'bg-blue-100 text-blue-800':'bg-yellow-100 text-yellow-800'}">${order.status}</span>
+        </div>
+        <div><span class="text-sm text-gray-500">${new Date(order.date).toLocaleString('id-ID')}</span></div>
+      </div>
+      <div class="p-4 border-t border-gray-200 flex justify-end space-x-2">
+        <button class="px-4 py-2 border rounded-lg" onclick="printInvoice(${order.id})"><i class="fas fa-print mr-2"></i>Cetak</button>
+        <button id="modalCloseBtn" class="px-4 py-2 bg-[var(--coke-red)] text-white rounded-lg">Tutup</button>
+      </div>
+    </div>`;
+  document.getElementById('modalCloseBtn').addEventListener('click', ()=> modalContainer.classList.add('hidden'));
+}
+
+function openAddOutletModal(){
+  modalContainer.classList.remove('hidden');
+  modalContainer.innerHTML = `
+    <div class="bg-white rounded-lg w-11/12 max-w-md" id="modalContent">
+      <div class="p-4 border-b border-gray-200"><h3 class="font-bold text-lg">Tambah Outlet</h3></div>
+      <div class="p-4 grid gap-3">
+        <input id="ao_name" class="p-2 border rounded" placeholder="Nama Outlet" />
+        <input id="ao_address" class="p-2 border rounded" placeholder="Alamat" />
+        <input id="ao_phone" class="p-2 border rounded" placeholder="No. HP" />
+        <div class="grid grid-cols-2 gap-2">
+          <select id="ao_type" class="p-2 border rounded">
+            <option>Retail</option><option>F&B</option><option>Minimarket</option><option>Grosir</option>
+          </select>
+          <select id="ao_status" class="p-2 border rounded">
+            <option value="Active">Aktif</option><option value="Inactive">Non-Aktif</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="ao_category" class="p-2 border rounded">
+            <option value="Regular">Regular</option><option value="Priority">Priority</option>
+          </select>
+          <input id="ao_lastVisit" type="date" class="p-2 border rounded" />
+        </div>
+      </div>
+      <div class="p-4 border-t border-gray-200 flex justify-end space-x-2">
+        <button class="px-4 py-2 border rounded" onclick="modalContainer.classList.add('hidden')">Batal</button>
+        <button class="px-4 py-2 bg-[var(--coke-red)] text-white rounded" onclick="saveNewOutlet()">Simpan</button>
+      </div>
+    </div>`;
+}
+function saveNewOutlet(){
+  const id = Date.now();
+  const o = {
+    id,
+    name: document.getElementById('ao_name').value.trim() || 'Outlet Baru',
+    address: document.getElementById('ao_address').value.trim() || '-',
+    phone: document.getElementById('ao_phone').value.trim() || '-',
+    type: document.getElementById('ao_type').value,
+    category: document.getElementById('ao_category').value,
+    status: document.getElementById('ao_status').value,
+    lastVisit: document.getElementById('ao_lastVisit').value || new Date().toISOString().slice(0,10)
+  };
+  appState.data.outlets.push(o);
+  saveLS(LS_KEYS.outlets, appState.data.outlets);
+  populateOutletDropdown();
+  renderOutletList();
+  modalContainer.classList.add('hidden');
+  showModal('Sukses', 'Outlet baru berhasil ditambahkan.');
+}
+
+function openAddProductModal(){
+  modalContainer.classList.remove('hidden');
+  modalContainer.innerHTML = `
+    <div class="bg-white rounded-lg w-11/12 max-w-md" id="modalContent">
+      <div class="p-4 border-b border-gray-200"><h3 class="font-bold text-lg">Tambah Produk</h3></div>
+      <div class="p-4 grid gap-3">
+        <input id="ap_name" class="p-2 border rounded" placeholder="Nama Produk" />
+        <input id="ap_code" class="p-2 border rounded" placeholder="Kode Produk (unik)" />
+        <input id="ap_price" type="number" class="p-2 border rounded" placeholder="Harga (IDR)" />
+        <input id="ap_stock" type="number" class="p-2 border rounded" placeholder="Stok Awal" />
+        <select id="ap_category" class="p-2 border rounded">
+          <option value="coke">Coca-Cola</option>
+          <option value="sprite">Sprite</option>
+          <option value="fanta">Fanta</option>
+          <option value="minute-maid">Minute Maid</option>
+        </select>
+        <input id="ap_image" class="p-2 border rounded" placeholder="URL Gambar (opsional)" />
+      </div>
+      <div class="p-4 border-t border-gray-200 flex justify-end space-x-2">
+        <button class="px-4 py-2 border rounded" onclick="modalContainer.classList.add('hidden')">Batal</button>
+        <button class="px-4 py-2 bg-[var(--coke-red)] text-white rounded" onclick="saveNewProduct()">Simpan</button>
+      </div>
+    </div>`;
+}
+function saveNewProduct(){
+  const id = Date.now();
+  const name = document.getElementById('ap_name').value.trim();
+  const code = document.getElementById('ap_code').value.trim();
+  const price = Number(document.getElementById('ap_price').value || 0);
+  const stock = Number(document.getElementById('ap_stock').value || 0);
+  const category = document.getElementById('ap_category').value;
+  const image = document.getElementById('ap_image').value.trim() || 'https://via.placeholder.com/80x80?text=Drink';
+
+  if (!name || !code || !price) return showModal('Validasi', 'Nama, Kode, dan Harga wajib diisi.');
+  if (appState.data.products.some(p=>p.code.toLowerCase()===code.toLowerCase())) return showModal('Duplikasi', 'Kode produk sudah digunakan.');
+  appState.data.products.push({ id, name, code, price, stock, category, image });
+  saveLS(LS_KEYS.products, appState.data.products);
+  renderProductList(); renderInventoryList();
+  modalContainer.classList.add('hidden');
+  showModal('Sukses', 'Produk baru berhasil ditambahkan.');
+}
+
+/* =====================
+   UTILITIES
+   ===================== */
+function formatCurrency(amount){ return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',minimumFractionDigits:0}).format(amount); }
+
+function printInvoice(orderId){
+  const order = appState.data.orders.find(o=>o.id===orderId);
+  if (!order) return;
+  const outlet = appState.data.outlets.find(o=>o.id===order.outletId);
+  const w = window.open('', '_blank');
+  const styles = `
+    <style>
+      body{font-family:Arial,Helvetica,sans-serif; padding:20px;}
+      .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+      h2{margin:0;}
+      table{width:100%;border-collapse:collapse;margin-top:10px;}
+      th,td{border:1px solid #ddd;padding:8px;text-align:left;}
+      th{background:#f5f5f5;}
+      .right{text-align:right;}
+    </style>`;
+  const html = `
+    <html><head><title>Invoice #${order.id}</title>${styles}</head><body>
+      <div class="header">
+        <h2>Invoice #${order.id}</h2>
+        <div><strong>Tanggal:</strong> ${new Date(order.date).toLocaleString('id-ID')}</div>
+      </div>
+      <div>
+        <p><strong>Outlet:</strong> ${order.outletName}<br>
+        <strong>Alamat:</strong> ${outlet ? outlet.address : '-'}<br>
+        <strong>Metode Pembayaran:</strong> ${order.payment}</p>
+      </div>
+      <table>
+        <thead><tr><th>Produk</th><th>Qty</th><th>Harga</th><th class="right">Total</th></tr></thead>
+        <tbody>
+          ${order.items.map(i=>`<tr><td>${i.name}</td><td>${i.qty}</td><td>${formatCurrency(i.price)}</td><td class="right">${formatCurrency(i.total)}</td></tr>`).join('')}
+        </tbody>
+        <tfoot>
+          <tr><td colspan="3" class="right"><strong>Subtotal</strong></td><td class="right">${formatCurrency(order.subtotal)}</td></tr>
+          <tr><td colspan="3" class="right"><strong>Diskon</strong></td><td class="right">${formatCurrency(order.discount)}</td></tr>
+          <tr><td colspan="3" class="right"><strong>Total</strong></td><td class="right"><strong>${formatCurrency(order.total)}</strong></td></tr>
+        </tfoot>
+      </table>
+      <p style="margin-top:20px">Catatan: ${order.notes || '-'}</p>
+      <script>window.onload = () => window.print();</script>
+    </body></html>`;
+  w.document.open(); w.document.write(html); w.document.close();
+}
+
+// expose for HTML
+window.addToCart = addToCart;
+window.removeFromCart = removeFromCart;
+window.updateQuantity = updateQuantity;
+window.selectOutletForOrder = selectOutletForOrder;
+window.showOrderDetails = showOrderDetails;
+window.printInvoice = printInvoice;
+</script>
+</body>
+</html>
